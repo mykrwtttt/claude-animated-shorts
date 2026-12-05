@@ -359,9 +359,9 @@ export const setWard = (W: number, H: number, cam: any, light: string, o: { bill
   // bed across the frame; Leo's head on the near pillow, blanket over his chest
   bedX(px, -0.45, -8.6, { blanket: "#e2ecf6" });
   if (o.leo !== false) {
-    headCard(px, ctx.scene, LEO, { seed: 9 }, [-1.08, 0.82, -8.55], 0.5);
+    headCard(px, ctx.scene, LEO, { seed: 9 }, [-0.98, 0.72, -8.25], 0.9);
     // blanket over his chest, drawn after the head so it tucks him in
-    box(px, [-0.95, 0.8, -8.85], [0.55, 0.98, -8.35], { col: "#e8f0fa", shade: "lit", edge: 1.2 });
+    box(px, [-0.9, 0.74, -8.9], [0.5, 0.94, -8.3], { col: "#e8f0fa", shade: "lit", edge: 1.2 });
   }
   // nightstand + a jug of water and flowers
   box(px, [0.75, 0, -9.4], [1.55, 0.68, -8.65], { col: "#c8b390", shade: "mid", edge: 1.2 });

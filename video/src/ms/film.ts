@@ -91,7 +91,11 @@ const poseShot = (id: number, t: number, ctx: S.Ctx) => {
       break;
     }
     case 7: S.ACTSIDE(ctx, IMA, { mode: "march", speed: 1.1, expr: "neutral", seed: 3 }, [0.35, 0, -8.2 - t * 1.1], 1.72, -1, 0.2); break;
-    case 8: break;
+    case 8: {
+      // the truth: Leo asleep in the bed, Jack standing over him, the bill waiting
+      S.ACT(ctx, JACK, { mode: "stand", expr: "pained", look: 0.12, seed: 7 }, [0.72, 0, -9.15], 1.7, 0.22);
+      break;
+    }
     case 9: break;
     case 10: {
       S.wardClose(ctx);

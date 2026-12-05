@@ -46,8 +46,8 @@ export const SHOTS: Shot[] = [
     return { pos: lerp3([0.55, 1.62, -4.6], [0.3, 1.56, -6.8], u), look: [0.0, 1.45, -14.0], roll: 0.008 };
   } },
   // 8 the truth: Leo asleep, the chair where Jack sleeps, the bill (24.0 - 27.4)
-  { id: 8, a: 720, b: 822, set: "ward", light: "dusk", fov: 46, cam: (t) => ({
-    pos: push([-0.35, 1.66, -3.9], [-0.7, 1.2, -8.7], t, 0.012), look: [-0.7, 1.2, -8.7], roll: -0.01 }) },
+  { id: 8, a: 720, b: 822, set: "ward", light: "dusk", fov: 58, cam: (t) => ({
+    pos: push([0.24, 1.52, -3.7], [0.12, 0.92, -8.5], t, 0.012), look: [0.12, 0.92, -8.5], roll: -0.01 }) },
   // 9 the shop at night: Jack sells his last memories (27.4 - 30.3)
   { id: 9, a: 822, b: 909, set: "shop", light: "golden", fov: 50, cam: (t) => ({
     pos: push([1.55, 1.62, 1.7], [0.15, 1.42, -6.2], t, 0.022), look: [0.15, 1.42, -6.2], roll: 0.015 }) },

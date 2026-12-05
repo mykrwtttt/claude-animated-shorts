@@ -424,7 +424,7 @@ const hatOn = (p: Pen, o: Outfit, hp: P2[], H: Blob, cx: number, hc: number, lig
 // ---------------- bodies ----------------
 export type Arms = [P2[], P2[]];
 /** held prop; for the hammer the number is the strike 0 (raised) .. 1 (struck) */
-export type Prop = null | "icecream" | "shako" | ["hammer", number];
+export type Prop = null | "icecream" | "shako" | "photo" | ["hammer", number];
 
 const BUILD: Record<Build, { a: number; torso: number; legs: number; tw: number }> = {
   adult: { a: 118, torso: 1.1, legs: 1.4, tw: 0.8 },
@@ -433,6 +433,8 @@ const BUILD: Record<Build, { a: number; torso: number; legs: number; tw: number 
 };
 
 export type FrontOpts = {
+  /** seat top in metres for mode "sit" (hips rest on it, feet touch the floor) */
+  seat?: number;
   phase?: number; expr?: Expr; mode?: "march" | "stroll" | "stand" | "sit" | "fall"; look?: number; blink?: boolean | number; lift?: number;
   prop?: Prop; tilt?: number; headTilt?: number; wave?: number;
   /** canvas angle the key light comes FROM (painted crescent + thick outline side) */
@@ -452,7 +454,10 @@ export const bodyFront = (p: Pen, o: Outfit, opts: FrontOpts & { scale?: number 
   const tall = (1 + Bd.torso + Bd.legs) * HH, sole = 975;
   // body bob 5 % (march) / 3 % (stroll) of the height, lowest at contact (phase 0 and 0.5)
   const bob = mode === "march" ? 0.025 * tall * Math.cos(2 * two * phase) : mode === "stroll" ? 0.015 * tall * Math.cos(2 * two * phase) : 0;
-  const torsoBot = mode === "sit" ? sole - 0.2 * HH : sole - Bd.legs * HH + bob;
+  // seated: hips fold down onto the seat (the vertical placement is finished in cards.ts, where the
+  // screen scale is known; here only the folded hip height matters)
+  const sag = 0;
+  const torsoBot = mode === "sit" ? sole - (Bd.legs * HH - 0.30 * HH) : sole - Bd.legs * HH + bob;
   const chin = torsoBot - Bd.torso * HH, hc = chin - H.b, crown = hc - H.b, hipY = torsoBot - 0.12 * HH;
   const thick = thickAngle(light), ow = 5 * u;
   const legCol = mix(o.pants, INK, 0.55), armCol = mix(o.jacket, INK, 0.5), footCol = o.boots;
@@ -461,9 +466,23 @@ export const bodyFront = (p: Pen, o: Outfit, opts: FrontOpts & { scale?: number 
   p.rot = null;
   if (mode === "sit") {
     for (const side of [-1, 1]) {
-      const h: P2 = [300 + side * 15 * u, hipY], k: P2 = [300 + side * 36 * u, hipY + 0.2 * HH], f: P2 = [300 + side * 44 * u, sole - 8 * u];
-      p.stroke(curve(h, k, f), legW, legCol);
-      footStroke(p, [f[0] - side * 2 * u, f[1]], [f[0] + side * 12 * u, f[1] - 5 * u], footW, footCol);
+      // thigh forward, knee bent, shin down to the floor. With no seat (sitting on the ground) the shin runs
+      // out along the floor and the foot lies flat, so he never looks like he is standing.
+      const h: P2 = [300 + side * 15 * u, hipY + 4 * u];
+      const k: P2 = [300 + side * 40 * u, hipY + 0.30 * HH];
+      const onFloor = (opts as any).seat === undefined || (opts as any).seat <= 0.03;
+      if (onFloor) {
+        // sitting on the ground seen from the front: the knees come toward the camera, so the legs are
+        // foreshortened stubs with the feet tucked in beside the hips
+        const kn: P2 = [300 + side * 30 * u, hipY + 0.16 * HH];
+        const ft: P2 = [300 + side * 16 * u, hipY + 0.24 * HH];
+        p.stroke(curve(h, kn, ft), legW, legCol);
+        footStroke(p, [ft[0] - side * 3 * u, ft[1]], [ft[0] + side * 13 * u, ft[1] - 3 * u], footW, footCol);
+      } else {
+        const f: P2 = [300 + side * 52 * u, sole - 8 * u + sag];
+        p.stroke(curve(h, k, f), legW, legCol);
+        footStroke(p, [f[0] - side * 2 * u, f[1]], [f[0] + side * 12 * u, f[1] - 5 * u], footW, footCol);
+      }
     }
   } else if (mode === "fall") {
     const legs: [P2, P2, P2][] = [
@@ -520,6 +539,10 @@ export const bodyFront = (p: Pen, o: Outfit, opts: FrontOpts & { scale?: number 
     } else if (wave !== undefined) {
       const S = sh(1);
       arms.push({ pts: [S, [tcx + 1.1 * T.a + 10 * u + 3 * u * wave, S[1] - 0.22 * HH], [tcx + 1.18 * T.a + 16 * u + 12 * u * wave, S[1] - 0.6 * HH]], front: false });
+    } else if (prop === "photo") {
+      // right arm bent up, the photo held in front of the chest (slightly past the jacket so it never sinks in)
+      const S = sh(1);
+      arms.push({ pts: [S, [tcx + 0.9 * T.a + 10 * u, S[1] + 0.3 * HH], [tcx + 0.52 * T.a + 18 * u, S[1] + 0.44 * HH]], front: true });
     } else if (prop === "icecream") {
       const S = sh(1);
       arms.push({ pts: [S, [tcx + 1.05 * T.a + 4 * u, S[1] + 0.45 * HH], [tcx + 0.5 * T.a, S[1] + 0.4 * HH]], front: true });
@@ -602,6 +625,8 @@ export const bodyFront = (p: Pen, o: Outfit, opts: FrontOpts & { scale?: number 
   const brim = !!o.hat && o.hat !== "hair" && o.hat !== "bonnet" && o.hat !== "cap";
   faceFront(p, 300, hc, W, expr, facing, look, lid, brim, skin, o.moustache, o.build === "stout");
   p.rot = null;
+  const heldArm = arms.find((a) => a.front);
+  return heldArm ? { hand: heldArm.pts[2], u, W, H, hipY } : { hand: null, u, W, H, hipY };
 };
 
 export type SideOpts = {

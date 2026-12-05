@@ -28,9 +28,9 @@ const buildShot = (id: number, t: number, W: number, H: number) => {
     case "street_night": return S.setStreet(W, H, C, light, { night: true });
     case "class": case "class_ima": case "class_name": return S.setClass(W, H, C, light, { t });
     case "corridor": return S.setCorridor(W, H, C, light, t);
-    case "ward": return S.setWard(W, H, C, light, {});
+    case "ward": return S.setWard(W, H, C, light, {});          // no actors: the shots cast themselves
     case "ward_close": return S.setWard(W, H, C, light, {});
-    case "ward_bill": return S.setWard(W, H, C, light, { bill: true, jack: true });
+    case "ward_bill": return S.setWard(W, H, C, light, { bill: true, jack: false });   // casting is per shot
     case "shop": return S.setShop(W, H, C, light, { jack: true, keeper: true });
     case "shop_photo": return S.setShop(W, H, C, light, { jack: true, photo: true });
     case "counter_dark": return S.setShop(W, H, C, light, {});
@@ -61,34 +61,36 @@ const poseShot = (id: number, t: number, ctx: S.Ctx) => {
         [3.75, -2.6, 1, 30], [3.7, 3.4, 1, 31], [-3.8, 1.2, -1, 32], [-3.75, 7.4, -1, 33], [1.0, -6.0, 1, 34], [-1.4, -9.0, -1, 35],
       ];
       for (const [x, z0, dir, seed] of walkers) {
-        const zz = z0 + dir * (t * 0.75 + (seed % 5) * 0.6);
+        const spd = 0.42;                                   // a calm amble
+        const zz = z0 + dir * (t * spd + (seed % 5) * 0.6);
         if (zz > 12 || zz < -18) continue;
-        S.ACTSIDE(ctx, CROWD[seed % CROWD.length], { mode: "march", phase: (t * 1.1 + seed * 0.37) % 1, expr: "neutral", seed }, [x + (dir > 0 ? 0.35 : 0), 0, zz], 1.7, dir as any);
+        S.ACTSIDE(ctx, CROWD[seed % CROWD.length], { mode: "march", stride: 0.9, speed: spd, expr: "neutral", seed }, [x + (dir > 0 ? 0.35 : 0), 0, zz], 1.7, dir as any);
       }
       break;
     }
     case 3: {
       // Ima and Jack walking together, slow motion, from the left to the right of frame
-      const x0 = -1.1 + t * 0.22;
-      S.ACTSIDE(ctx, IMA, { mode: "stroll", phase: (t * 0.9) % 1, expr: "smile_closed", seed: 3 }, [x0, 0, -2.2], 1.72, 1);
-      S.ACTSIDE(ctx, JACK, { mode: "stroll", phase: (t * 0.9 + 0.45) % 1, expr: "smile", seed: 7 }, [x0 + 0.75, 0, -2.0], 1.75, 1);
+      // they actually cover ground at a slow, warm-memory pace (0.5 m/s); the gait is locked to it
+      const spd = 0.5, x0 = -1.35 + t * spd;
+      S.ACTSIDE(ctx, IMA, { mode: "march", stride: 1.0, speed: spd, expr: "smile_closed", seed: 3 }, [x0, 0, -2.2], 1.72, 1);
+      S.ACTSIDE(ctx, JACK, { mode: "march", stride: 1.0, speed: spd, expr: "smile", seed: 7 }, [x0 + 0.75, 0, -2.0], 1.75, 1);
       break;
     }
     case 4: {
       S.classPair(ctx, { jack: true, ima: true, jackExpr: u < 0.45 ? "neutral" : u < 0.75 ? "dazed" : "nervous", imaExpr: "neutral" });
-      S.classTeacher(ctx);
       break;
     }
     case 5: {
-      S.classPair(ctx, { jack: true, ima: true, imaExpr: u < 0.4 ? "neutral" : "shock", jackExpr: "dazed" });
+      // Ima's face only: Jack's card sat 1.7 m nearer the lens and filled the bottom of her close-up
+      S.classPair(ctx, { jack: false, ima: true, imaExpr: u < 0.4 ? "neutral" : "shock" });
       break;
     }
     case 6: {
-      S.classPair(ctx, { jack: true, ima: true, jackExpr: u < 0.5 ? "dazed" : "shock", imaExpr: "shock" });
-      S.classTeacher(ctx, [-0.1, 0, -8.4]);
+      // the teacher calls his name; Jack alone, head down, the teacher small behind him
+      S.classPair(ctx, { jack: true, ima: false, jackExpr: u < 0.5 ? "dazed" : "shock" });
       break;
     }
-    case 7: S.ACTSIDE(ctx, IMA, { mode: "march", phase: (t * 1.15) % 1, expr: "neutral", seed: 3 }, [0.35, 0, -8.2 - t * 1.1], 1.72, -1, 0.2); break;
+    case 7: S.ACTSIDE(ctx, IMA, { mode: "march", speed: 1.1, expr: "neutral", seed: 3 }, [0.35, 0, -8.2 - t * 1.1], 1.72, -1, 0.2); break;
     case 8: break;
     case 9: break;
     case 10: {
@@ -105,14 +107,15 @@ const poseShot = (id: number, t: number, ctx: S.Ctx) => {
     case 12: {
       // Jack walks out of the shop, empty-handed, into the night: from screen right to left, right past the lens
       const xj = 3.15 - t * 1.02;
-      S.ACTSIDE(ctx, JACK, { mode: "march", phase: (t * 1.0) % 1, expr: "pained", seed: 7 }, [xj, 0, -1.4], 1.76, -1, 0.26);
+      S.ACTSIDE(ctx, JACK, { mode: "march", speed: 1.02, expr: "pained", seed: 7 }, [xj, 0, -1.4], 1.76, -1, 0.26);
       // a passer-by crossing the far street behind him (life keeps going, nobody notices him)
       const xp = -4.4 + t * 1.25;
-      S.ACTSIDE(ctx, CROWD[1], { mode: "march", phase: (t * 1.15 + 0.4) % 1, expr: "neutral", seed: 21 }, [xp, 0, -11.4], 1.66, 1, 0.18);
+      S.ACTSIDE(ctx, CROWD[1], { mode: "march", speed: 1.25, expr: "neutral", seed: 21 }, [xp, 0, -11.4], 1.66, 1, 0.18);
       break;
     }
     case 13: {
-      S.ACT(ctx, JACK, { mode: "sit", expr: "pained", look: -0.1, seed: 7 }, [1.75, 0, -6.0], 1.45, 0.26);
+      // he sinks onto the chair by the wall: hips on the seat, feet on the floor
+      S.ACTSEATED(ctx, JACK, { expr: u < 0.55 ? "pained" : "nervous", look: -0.1, seed: 7 }, [2.17, 0, -7.3], 0.38, 1.3, 0.16);
       break;
     }
     case 14: S.shopIma(ctx); break;

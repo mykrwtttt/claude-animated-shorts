@@ -2,8 +2,8 @@
 //
 // Everything pulses to the user's track (94 BPM, first downbeat at 0.415 s, measured from the mp3) and to the
 // voice's own word onsets, so a visual reward lands on every beat and a bigger one on every punch word.
-// Per frame there are always >= 3 layers running (beat ring + spark burst + drifting streak particles), plus
-// 16-frame reel-change hits on every shot cut, confetti/star bursts on shot beats and bloom on every frame.
+// What survives is light that belongs to the world: sky breath, orbs, warm rays, drifting bokeh, bloom and a
+// slow grade. No hit bursts, no ring pulses, no sparkle rain, no frame shake, no per-beat zoom.
 import { createCanvas } from "@napi-rs/canvas";
 import { LOOKS } from "./math";
 import { W, H, SHOTS } from "./story";
@@ -113,16 +113,10 @@ export const sparkle = (g: any, x: number, y: number, r: number, a: number, rot 
 // ------------------------------------------------------------------ frame pulse camera (punch-in on every beat)
 export type CamFx = { zoom: number; dx: number; dy: number };
 export const camFx = (f: number, W2: number, H2: number): CamFx => {
-  const b = beatAt(f / 30);
-  const be = Math.exp(-b.since / 0.11);              // shallow zoom kick on each beat (4-5 frames)
-  const cut = cutAt(f);
-  const punch = punchAt(f);
-  const zoom = 1 + 0.022 * be + 0.03 * cut + 0.012 * punch;
-  // alternating micro-shake on 8ths: never zero, so the frame is always alive
-  const s = 0.0009 * W2;
-  const dx = s * (Math.sin(f * 0.9) * 0.6 + Math.sin(f * 2.3) * 0.3);
-  const dy = s * (Math.cos(f * 1.1) * 0.5);
-  return { zoom, dx, dy };
+  const t = f / 30;
+  // a very slow breath only: no beat kick, no punch kick, no shake (the frame must sit still)
+  const zoom = 1 + 0.004 * Math.sin(t * 0.19) + 0.002 * Math.sin(t * 0.41 + 1.3);
+  return { zoom, dx: 0, dy: 0 };
 };
 
 export const applyCam = (g: any, cam: CamFx, W2: number, H2: number) => {
@@ -227,105 +221,10 @@ export const drawFrontFx = (
   const t = f / 30;
   const b = beatAt(f / 30);
   const k = H2 / 2560;
-  const be = Math.exp(-b.since / 0.10);        // ring pulse on every beat
-  const cut = cutAt(f);
-  const punch = punchAt(f);
-  const hit = Math.max(be * 0.55, cut, punch);
-
-  // A. beat "breathe": a soft luminous bloom from the upper third on each beat (no hard ring edge)
-  g.save();
-  g.globalCompositeOperation = "screen";
-  {
-    const rad = H2 * (0.34 + 0.20 * b.since / BEAT);
-    const a = 0.075 * be;
-    const rg = g.createRadialGradient(W2 / 2, H2 * 0.40, 0, W2 / 2, H2 * 0.40, rad);
-    rg.addColorStop(0, hexA("#ffeab4", a));
-    rg.addColorStop(0.55, hexA("#ffeab4", a * 0.55));
-    rg.addColorStop(1, hexA("#ffeab4", 0));
-    g.fillStyle = rg;
-    g.fillRect(0, 0, W2, H2);
-  }
-  g.restore();
-
-  // B. edge speed streaks on the beat: short radial dashes hugging the frame border (never across the subject)
-  g.save();
-  g.globalCompositeOperation = "screen";
-  const ns = o.streak ?? 10;
-  for (let i = 0; i < ns; i++) {
-    const life = (b.since / BEAT + hash(i * 5 + 11)) % 1;
-    const fade = Math.sin(Math.PI * life) ** 2;
-    if (fade < 0.05) continue;
-    const edge = i % 4;
-    const u = hash(i * 31 + 7);
-    const inset = H2 * (0.02 + 0.10 * (1 - fade));
-    let x0: number, y0: number, ang: number;
-    if (edge === 0) { x0 = W2 * u; y0 = inset; ang = Math.PI * (0.62 + 0.26 * hash(i)); }
-    else if (edge === 1) { x0 = W2 - inset; y0 = H2 * u; ang = Math.PI * (0.9 + 0.24 * hash(i)); }
-    else if (edge === 2) { x0 = W2 * u; y0 = H2 - inset; ang = Math.PI * (1.62 + 0.24 * hash(i)); }
-    else { x0 = inset; y0 = H2 * u; ang = Math.PI * (1.9 + 0.22 * hash(i)); }
-    const len = H2 * (0.05 + 0.09 * hash(i * 7 + 2));
-    const wdt = Math.max(1.5, 3.0 * k * (0.6 + hash(i) * 0.9));
-    const a = 0.30 * fade;
-    const grd = g.createLinearGradient(x0, y0, x0 + Math.cos(ang) * len, y0 + Math.sin(ang) * len);
-    grd.addColorStop(0, hexA("#fff4d8", 0));
-    grd.addColorStop(0.45, hexA("#fff4d8", a));
-    grd.addColorStop(1, hexA("#ffffff", 0));
-    g.strokeStyle = grd; g.lineWidth = wdt; g.lineCap = "round";
-    g.beginPath(); g.moveTo(x0, y0); g.lineTo(x0 + Math.cos(ang) * len, y0 + Math.sin(ang) * len); g.stroke();
-  }
-  g.restore();
-
-  // D. the punch hit: a soft warm burst that grows OUT of frame centre, fading before it reaches the subject
-  if (punch > 0.06) {
-    const a = Math.min(1, punch);
-    const rr = H2 * (0.22 + 0.18 * (1 - a));
-    const bg = g.createRadialGradient(W2 / 2, H2 * 0.5, 0, W2 / 2, H2 * 0.5, rr);
-    bg.addColorStop(0, hexA("#fff4d6", 0.26 * a));
-    bg.addColorStop(0.55, hexA("#ffd9a0", 0.12 * a));
-    bg.addColorStop(1, hexA("#ffd9a0", 0));
-    g.save();
-    g.globalCompositeOperation = "screen";
-    g.fillStyle = bg;
-    g.fillRect(0, 0, W2, H2);
-    // a thin ring racing outward at the very start of the hit (reads as speed, not as a star)
-    const run = 1 - Math.min(1, punch);          // 0 at the hit -> 1 as it decays
-    if (run < 0.75) {
-      const rad = H2 * (0.10 + 0.55 * run);
-      const ring = g.createRadialGradient(W2 / 2, H2 * 0.5, rad * 0.86, W2 / 2, H2 * 0.5, rad);
-      ring.addColorStop(0, hexA("#fff4d6", 0));
-      ring.addColorStop(0.7, hexA("#fff4d6", 0.16 * a));
-      ring.addColorStop(1, hexA("#fff4d6", 0));
-      g.fillStyle = ring;
-      g.fillRect(0, 0, W2, H2);
-    }
-    g.restore();
-  }
-
-  // D2. punch-word ambient sparkle rain: 14 glitter motes drifting up anywhere in frame
-  if (punch > 0.04) {
-    g.save();
-    g.globalCompositeOperation = "lighter";
-    for (let i = 0; i < 14; i++) {
-      const ph = hash(i * 37 + 3);
-      const x = W2 * (0.05 + 0.9 * hash(i * 11 + 5)) + W2 * 0.02 * Math.sin(t * 2 + i);
-      const y = H2 * (0.95 - ((ph + t * (0.15 + 0.2 * hash(i))) % 1));
-      const a = punch * (0.25 + 0.35 * hash(i * 5));
-      g.fillStyle = hexA(i % 2 ? "#fff6d8" : PAL[i % PAL.length], a);
-      g.beginPath(); g.arc(x, y, Math.max(1.5, H2 * 0.0024), 0, 6.284); g.fill();
-    }
-    g.restore();
-  }
-
-  // E. anchor effect (used by the caller for the character's own halo)
-  if (o.burst) {
-    const [bx, by, ba] = o.burst;
-    glowBall(g, bx, by, H2 * 0.05 * (0.7 + 0.5 * hit), "#ffd23f", 0.25 * ba * (0.4 + 0.6 * hit));
-  }
+  // a living film needs light, not a strobe: only the slow back-layer effects run over the world now
+  void light; void o; void b;
 };
 
-// ------------------------------------------------------------------ bloom (highlight-only, cheap: 1/6-scale)
-// Threshold by multiplying the frame with itself at 1/6 scale twice: white stays white, mid-tones collapse to
-// near-black, so the blur that follows only carries real highlights (windows, sun, glows, sparkles).
 export const BLOOM_BY_SET: Record<string, number> = {
   // bright, window-filled interiors must not turn into milk; night/street exteriors can take the full veil
   hallway_meet: 0.13, class: 0.20, class_ima: 0.20, class_name: 0.20, corridor: 0.26,
@@ -437,9 +336,8 @@ export const depthPass = (g: any, W2: number, H2: number, focusY: number, streng
 
 // ------------------------------------------------------------------ full-frame punch flash
 export const flash = (g: any, W2: number, H2: number, f: number) => {
-  const p = punchAt(f);
   const c = cutAt(f);
-  const a = Math.min(0.42, p * 0.30 + c * 0.16);
+  const a = Math.min(0.16, c * 0.10);
   if (a < 0.01) return;
   g.save();
   g.globalCompositeOperation = "screen";
@@ -459,10 +357,8 @@ const gq: (w: number, h: number) => any = (() => {
   };
 })();
 export const punchGrade = (g: any, W2: number, H2: number, f: number) => {
-  const b = beatAt(f / 30);
-  const be = Math.exp(-b.since / 0.14);
-  const sat = 1.14 + 0.06 * be;
-  const con = 1.07 + 0.03 * be;
+  const sat = 1.13;
+  const con = 1.07;
   const tmp = gq(W2, H2);
   const tg = tmp.getContext("2d");
   tg.setTransform(1, 0, 0, 1, 0, 0);

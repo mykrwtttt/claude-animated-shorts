@@ -49,14 +49,58 @@ const shadowBlob = (px: any, at: V3, r = 0.42, a = 0.22) => {
 /** character facing the camera; adds a contact shadow. `h` in metres. */
 export const ACT = (a: Actor, outfit: any, opts: any, at: V3, h = 1.72, shadow = 0.24) => {
   const flipped = at[0] > 0.001;
-  if (shadow > 0) shadowBlob(a.px, at, 0.42, shadow);
-  return toonCard(a.px, a.scene, outfit, { light: -2.1, ...opts, facing: (flipped ? -1 : 0) as any }, at, h, {});
+  if (shadow > 0) shadowBlob(a.px, [at[0], 0, at[2]], 0.42, shadow);
+  // `out` lets a caller hang a held prop off the hand the toon reports while it draws
+  return toonCard(a.px, a.scene, outfit, { light: -2.1, ...opts, facing: (flipped ? -1 : 0) as any }, at, h, { shadow, out: opts.out });
 };
 
-/** side-view character walking (x,z on the ground) */
+/** an actor sitting on a seat of height `seatTop` (m): the toon's body is lifted so the hips rest on it,
+ *  and its legs are drawn bent (thighs forward, feet on the floor). */
+export const ACTSEATED = (a: Actor, outfit: any, opts: any, at: V3, seatTop: number, h = 1.72, shadow = 0.2) => {
+  // seated bodies sit ON the floor plane: a small round contact patch, not the standing ellipse
+  if (shadow > 0) {
+    const [sx, sy, z] = a.px.pt([at[0], 0.01, at[2]]);
+    if (z > 0.2) {
+      const rp = (a.px.proj.f / z) * 0.17;
+      a.scene.items.push({ kind: "card", depth: z - 0.02, draw: (g: any) => {
+        g.save(); g.globalAlpha = shadow * 0.85; g.fillStyle = "#2b2430";
+        g.beginPath(); g.ellipse(sx, sy, rp, rp * 0.34, 0, 0, 7); g.fill(); g.restore();
+      } } as any);
+    }
+  }
+  return ACT(a, outfit, { ...opts, mode: "sit", seat: seatTop }, [at[0], seatTop, at[2]], h, 0);
+};
+
+/** side-view character walking (x,z on the ground).
+ *  `phase` is DERIVED from how far the character has travelled (2 x stride metres per gait cycle), so the planted
+ *  foot stays planted on the ground and he never skates. A caller can still force a phase for a one-off pose. */
 export const ACTSIDE = (a: Actor, outfit: any, opts: any, at: V3, h = 1.75, dir: 1 | -1 = 1, shadow = 0.2) => {
+  const stride = opts.stride ?? 0.85;
+  // Lock the gait to the ground actually covered, so the stance foot never slides.
+  // A too-slow gait reads as skating, so for brisk walks the cycle is allowed to run faster (never slower)
+  // instead of stretching an impossible stride, and the step length grows a little with the speed.
+  const spd = Math.abs(opts.speed ?? 0);                       // m/s supplied by the caller (ground track)
+  const st = Math.min(1.05, Math.max(stride, spd > 0 ? spd / 1.65 : stride));
+  const phase = opts.phase ?? ((((at[0] * dir) - at[2]) / (2 * st)) % 1 + 1) % 1;
   if (shadow > 0) shadowBlob(a.px, at, 0.42, shadow);
-  return toonSide(a.px, a.scene, outfit, { light: -2.1, stride: 0.85, ...opts }, at, h, { flip: dir < 0 });
+  return toonSide(a.px, a.scene, outfit, { light: -2.1, ...opts, stride: st, phase }, at, h, { flip: dir < 0 });
+};
+
+
+/** the photograph of his mother (kid's-eye art): warm paper, blue backdrop, mum in a pink dress */
+const photoCard = (g: any, w: number, h: number) => {
+  g.save();
+  g.fillStyle = "#fdf6e4"; g.fillRect(-w / 2, -h / 2, w, h);
+  g.strokeStyle = "#c9a24a"; g.lineWidth = Math.max(1, w * 0.05); g.strokeRect(-w / 2, -h / 2, w, h);
+  g.fillStyle = "#b9c8d6"; g.fillRect(-w * 0.42, -h * 0.46, w * 0.84, h * 0.5);
+  const cy0 = -h * 0.2;
+  g.fillStyle = "#e08aa0"; g.beginPath(); g.moveTo(0, cy0 + h * 0.16); g.lineTo(-w * 0.3, cy0 + h * 0.4); g.lineTo(w * 0.3, cy0 + h * 0.4); g.closePath(); g.fill();
+  g.fillStyle = "#f0c6a8"; g.beginPath(); g.arc(0, cy0, w * 0.2, 0, 7); g.fill();
+  g.fillStyle = "#6b4332"; g.beginPath(); g.arc(0, cy0 - w * 0.04, w * 0.22, Math.PI * 1.02, Math.PI * 1.98); g.fill();
+  g.fillStyle = "#4a3b46"; g.beginPath(); g.arc(-w * 0.06, cy0, w * 0.017, 0, 7); g.arc(w * 0.06, cy0, w * 0.017, 0, 7); g.fill();
+  g.strokeStyle = "#4a3b46"; g.lineWidth = Math.max(1, w * 0.02);
+  g.beginPath(); g.arc(0, cy0 + w * 0.02, w * 0.07, 0.3, Math.PI - 0.3); g.stroke();
+  g.restore();
 };
 
 // ================================================================ STREET (town, day / night)
@@ -242,10 +286,11 @@ export const setClass = (W: number, H: number, cam: any, light: string, o: { t: 
     // chair back behind the kid
     box(px, [x - 0.3, 0.0, z + 0.5], [x + 0.3, 0.95, z + 0.58], { col: "#8a5a34", shade: "mid", edge: 1 });
   };
-  const spots: [number, number][] = [[-3.3, -3.6], [-1.75, -3.6], [1.55, -3.6], [3.1, -3.6], [-3.3, -6.4], [3.1, -6.4], [-1.75, -6.4], [1.55, -6.4]];
+  const spots: [number, number][] = [[-2.9, -3.55], [-1.15, -3.55], [1.02, -3.55], [2.8, -3.55], [-2.9, -6.4], [2.8, -6.4], [-1.15, -6.4], [1.02, -6.4]];
   for (const [x, z] of spots) desk(x, z);
   // classmates (backs to us) — the middle seats stay free for Jack and Ima
-  const kids = [[-3.3, -3.6, 0], [3.1, -3.6, 1], [-3.3, -6.4, 2], [3.1, -6.4, 3], [-1.75, -6.4, 4]];
+  // the two seats behind Jack and Ima stay empty (a classmate there stacked a second face behind theirs)
+  const kids = [[-2.9, -6.4, 0], [2.8, -6.4, 1]];
   for (const [x, z, i] of kids as any) toonCard(px, ctx.scene, CROWD[i % CROWD.length], { mode: "stand", expr: "neutral", look: 0.0, seed: 40 + i }, [x, 0, z - 0.52], 1.5, { shadow: 0 });
   return ctx;
 };
@@ -257,8 +302,8 @@ export const classTeacher = (ctx: Ctx, at: V3 = [-0.1, 0, -8.4]) => {
 
 /** Jack + Ima at their desks, both facing the board (we see their backs/heads) */
 export const classPair = (ctx: Ctx, o: { jack?: boolean; ima?: boolean; jackExpr?: any; imaExpr?: any; jackLook?: number } = {}) => {
-  if (o.ima !== false) ACT(ctx, IMA, { mode: "stand", expr: o.imaExpr ?? "neutral", look: 0.1, seed: 3 }, [-1.75, 0, -4.12], 1.52, 0.22);
-  if (o.jack !== false) ACT(ctx, JACK, { mode: "stand", expr: o.jackExpr ?? "neutral", look: o.jackLook ?? -0.1, seed: 7 }, [1.55, 0, -4.12], 1.5, 0.22);
+  if (o.ima) ACT(ctx, IMA, { mode: "stand", expr: o.imaExpr ?? "neutral", look: 0.1, seed: 3 }, [-1.15, 0, -3.75], 1.58, 0.2);
+  if (o.jack) ACT(ctx, JACK, { mode: "stand", expr: o.jackExpr ?? "neutral", look: o.jackLook ?? -0.1, seed: 7 }, [1.02, 0, -3.75], 1.56, 0.2);
 };
 
 // ================================================================ HOSPITAL CORRIDOR
@@ -331,9 +376,15 @@ export const setWard = (W: number, H: number, cam: any, light: string, o: { bill
       g.restore();
     });
   }
-  // chair by the bed (the empty chair)
-  box(px, [1.55, 0, -8.9], [2.25, 0.45, -8.35], { col: "#8fa3b2", shade: "mid", edge: 1.1 });
-  box(px, [1.55, 0.45, -8.43], [2.25, 1.25, -8.35], { col: "#8fa3b2", shade: "shade", edge: 1.1 });
+  // a simple wooden chair: the seat plane is BEHIND the sitter's legs (else the plate covers his shins),
+  // the back rises behind him and the legs carry it down to the floor
+  const cz = -7.62;
+  box(px, [1.72, 0.34, cz], [2.62, 0.4, -7.16], { col: "#9fb2c2", shade: "mid", edge: 1 });      // seat plate
+  for (const lx of [1.76, 2.5]) box(px, [lx, 0, cz + 0.02], [lx + 0.06, 0.34, cz + 0.08], { col: "#77899a", shade: "shade", edge: 0.7 });
+  for (const lx of [1.76, 2.5]) box(px, [lx, 0, -7.24], [lx + 0.06, 0.34, -7.18], { col: "#77899a", shade: "shade", edge: 0.7 });
+  for (const lx of [1.74, 2.56]) box(px, [lx, 0.4, cz], [lx + 0.07, 1.1, cz + 0.07], { col: "#8fa3b2", shade: "mid", edge: 0.9 });
+  box(px, [1.72, 1.02, cz], [2.63, 1.1, cz + 0.07], { col: "#adbdcb", shade: "mid", edge: 1 });
+  for (const yy of [0.62, 0.82]) box(px, [1.8, yy, cz + 0.01], [2.55, yy + 0.05, cz + 0.05], { col: "#9fb2c2", shade: "mid", edge: 0.8 });
   // IV stand at the head of the bed
   box(px, [-2.75, 0, -8.85], [-2.7, 1.95, -8.8], { col: "#9aa7b5", shade: "mid", edge: 0.8 });
   box(px, [-2.86, 1.5, -8.9], [-2.6, 1.9, -8.66], { col: "#dff0ff", shade: "lit", edge: 1 });
@@ -387,16 +438,16 @@ export const setShop = (W: number, H: number, cam: any, light: string, o: { jack
       wall(px, [[jx, sy + 0.4, -11.6], [jx + 0.19, sy + 0.4, -11.6], [jx + 0.19, sy + 0.46, -11.6], [jx, sy + 0.46, -11.6]], "#8a7a6a", "mid", 0.7);
     }
   }
-  // counter (front of the room, so the keeper stands behind it)
-  box(px, [-2.1, 0, -6.2], [2.1, 1.0, -5.0], { col: "#8a5a34", shade: "mid", edge: 1.4 });
-  box(px, [-2.2, 1.0, -6.3], [2.2, 1.12, -4.9], { col: PAL.woodLight, shade: "lit", edge: 1.3 });
+  // counter: moved a step toward the camera so it cuts the keeper at the waist (behind it, not under his chin)
+  box(px, [-2.1, 0, -5.9], [2.1, 1.0, -4.75], { col: "#8a5a34", shade: "mid", edge: 1.4 });
+  box(px, [-2.2, 1.0, -6.0], [2.2, 1.12, -4.65], { col: PAL.woodLight, shade: "lit", edge: 1.3 });
   for (let i = 0; i < 6; i++) {
     const x = -2.1 + i * 0.7;
-    wall(px, [[x + 0.1, 0.12, -4.98], [x + 0.13, 0.12, -4.98], [x + 0.13, 0.9, -4.98], [x + 0.1, 0.9, -4.98]], "rgba(40,20,10,0.35)", "mid", 0);
+    wall(px, [[x + 0.1, 0.12, -4.73], [x + 0.13, 0.12, -4.73], [x + 0.13, 0.9, -4.73], [x + 0.1, 0.9, -4.73]], "rgba(40,20,10,0.35)", "mid", 0);
   }
   // glass bell + brass scale on the counter
-  box(px, [-0.85, 1.12, -5.7], [-0.55, 1.55, -5.4], { col: "#dff0ff", shade: "lit", edge: 1.1 });
-  box(px, [0.35, 1.12, -5.75], [0.85, 1.32, -5.3], { col: "#c8a860", shade: "mid", edge: 1.1 });
+  box(px, [-0.85, 1.12, -5.4], [-0.55, 1.55, -5.1], { col: "#dff0ff", shade: "lit", edge: 1.1 });
+  box(px, [0.35, 1.12, -5.45], [0.85, 1.32, -5.0], { col: "#c8a860", shade: "mid", edge: 1.1 });
   // hanging lamps
   for (const lx of [-1.9, 1.9]) {
     box(px, [lx - 0.02, 2.55, -6.1], [lx + 0.02, 3.6, -6.06], { col: "#2b2230", shade: "shade", edge: 0 });
@@ -405,37 +456,27 @@ export const setShop = (W: number, H: number, cam: any, light: string, o: { jack
     if (z > 0.3) ctx.scene.items.push({ kind: "glow", depth: z, x: sx, y: sy, r: (px.proj.f / z) * 0.9, col: "rgba(255,214,140,ALPHA)", a: 0.42 } as any);
   }
   // the keeper behind the counter
-  if (o.keeper) ACT(ctx, KEEPER, { mode: "stand", expr: "neutral", look: 0.0, seed: 12 }, [-0.15, 0, -7.1], 1.76, 0);
-  if (o.jack) ACT(ctx, JACK, { mode: "stand", expr: "pained", look: 0.1, seed: 7 }, [-0.6, 0, -3.9], 1.72, 0.24);
-  if (o.ima) ACT(ctx, IMA, { mode: "stand", expr: "neutral", look: 0.2, seed: 3 }, [-0.4, 0, -3.0], 1.7, 0.26);
-  if (o.photo) {
-    // the photograph of his mother, held up in the lamplight
-    cardAt(px, ctx.scene, [-0.18, 1.3, -3.62], 0.34, 0.44, (g: any, w: number, h: number) => {
-      g.save();
-      g.fillStyle = "#fdf6e4"; g.fillRect(-w / 2, -h, w, h);
-      g.strokeStyle = "#c9a24a"; g.lineWidth = Math.max(1, w * 0.05); g.strokeRect(-w / 2, -h, w, h);
-      g.fillStyle = "#b9c8d6"; g.fillRect(-w * 0.42, -h * 0.98, w * 0.84, h * 0.62);
-      const cx0 = 0, cy0 = -h * 0.62;
-      g.fillStyle = "#e08aa0"; g.beginPath(); g.moveTo(cx0, cy0 + h * 0.3); g.lineTo(cx0 - w * 0.3, cy0 + h * 0.62); g.lineTo(cx0 + w * 0.3, cy0 + h * 0.62); g.closePath(); g.fill();
-      g.fillStyle = "#f0c6a8"; g.beginPath(); g.arc(cx0, cy0, w * 0.2, 0, 7); g.fill();
-      g.fillStyle = "#6b4332"; g.beginPath(); g.arc(cx0, cy0 - w * 0.04, w * 0.22, Math.PI * 1.02, Math.PI * 1.98); g.fill();
-      g.fillStyle = "#4a3b46"; g.beginPath(); g.arc(cx0 - w * 0.06, cy0, w * 0.017, 0, 7); g.arc(cx0 + w * 0.06, cy0, w * 0.017, 0, 7); g.fill();
-      g.strokeStyle = "#4a3b46"; g.lineWidth = Math.max(1, w * 0.02); g.beginPath(); g.arc(cx0, cy0 + w * 0.02, w * 0.07, 0.3, Math.PI - 0.3); g.stroke();
-      g.restore();
-    });
-    // fingers around the photo bottom
-    cardAt(px, ctx.scene, [-0.18, 1.02, -3.6], 0.2, 0.1, (g: any, w: number, h: number) => {
-      g.save(); g.fillStyle = "#e5b98f"; g.strokeStyle = "#4a3b46"; g.lineWidth = Math.max(1, w * 0.04);
-      g.beginPath(); g.roundRect(-w / 2, -h, w, h, w * 0.3); g.fill(); g.stroke(); g.restore();
-    });
+  if (o.keeper) ACT(ctx, KEEPER, { mode: "stand", expr: "neutral", look: 0.0, seed: 12 }, [0.0, 0, -6.55], 1.76, 0);
+  if (o.jack) {
+    // the photo is drawn right after the toon (nearer depth) and hangs off the hand the toon reports
+    const box: { hand: [number, number] | null } = { hand: null };
+    const jr: any = toonCard(px, ctx.scene, JACK, { mode: "stand", expr: "pained", look: 0.1, seed: 7, light: -2.1, facing: -1, prop: o.photo ? "photo" : null }, [-0.6, 0, -3.9], 1.72, { shadow: 0.24, out: box });
+    if (o.photo && jr) {
+      const wpx = 0.26 * jr.ppm, hpx = wpx * 1.32;
+      ctx.scene.items.push({ kind: "card", depth: jr.z - 0.06, draw: (g: any) => {
+        const hnd = box.hand; if (!hnd) return;
+        g.save(); g.translate(hnd[0], hnd[1] - hpx * 0.44); photoCard(g, wpx, hpx); g.restore();
+      } } as any);
+    }
   }
+  if (o.ima) ACT(ctx, IMA, { mode: "stand", expr: "neutral", look: 0.2, seed: 3 }, [-0.4, 0, -3.0], 1.7, 0.26);
   return ctx;
 };
 
 /** Ima alone at the counter, the keeper waiting */
 export const shopIma = (ctx: Ctx) => {
   ACT(ctx, IMA, { mode: "stand", expr: "stern", look: 0.05, seed: 3 }, [-0.55, 0, -3.7], 1.74, 0.26);
-  ACT(ctx, KEEPER, { mode: "stand", expr: "neutral", look: -0.1, seed: 12 }, [-0.1, 0, -7.1], 1.76, 0);
+  ACT(ctx, KEEPER, { mode: "stand", expr: "neutral", look: -0.1, seed: 12 }, [0.0, 0, -6.55], 1.76, 0);
 };
 
 // ================================================================ THE BIRTHDAY CAKE MEMORY (glowing)
@@ -515,8 +556,9 @@ export const setHallway = (W: number, H: number, cam: any, light: string, t: num
     } } as any);
   }
   // Ima and Jack sitting on the floor by the window, relieved, laughing
-  const bob = Math.sin(t * 1.6) * 0.01;
-  ACT(ctx, IMA, { mode: "sit", expr: "laugh", look: 0.25, seed: 3 }, [-0.52, 0, -13.5 + bob], 1.62, 0.2);
-  ACT(ctx, JACK, { mode: "sit", expr: "smile", look: -0.2, seed: 7 }, [0.52, 0, -13.4 - bob], 1.6, 0.2);
+  const bob = Math.sin(t * 1.6) * 0.006;
+  // sitting on the lobby floor: hips at floor level, legs folded out in front (see toon `sit`)
+  ACTSEATED(ctx, IMA, { expr: "laugh", look: 0.25, seed: 3 }, [-0.46, 0, -13.55], 0, 1.6, 0.13);
+  ACTSEATED(ctx, JACK, { expr: "smile", look: -0.2, seed: 7 }, [0.46, 0, -13.5 + bob], 0, 1.58, 0.13);
   return ctx;
 };

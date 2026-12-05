@@ -338,7 +338,7 @@ export const setWard = (W: number, H: number, cam: any, light: string, o: { bill
   box(px, [-2.75, 0, -8.85], [-2.7, 1.95, -8.8], { col: "#9aa7b5", shade: "mid", edge: 0.8 });
   box(px, [-2.86, 1.5, -8.9], [-2.6, 1.9, -8.66], { col: "#dff0ff", shade: "lit", edge: 1 });
   // Jack by the wall (worried)
-  if (o.jack) ACT(ctx, JACK, { mode: "stand", expr: "pained", look: 0.1, seed: 7 }, [1.62, 0, -6.5], 1.7, 0.24);
+  if (o.jack) ACT(ctx, JACK, { mode: "stand", expr: "pained", look: 0.1, seed: 7 }, [1.15, 0, -6.6], 1.7, 0.24);
   if (o.ima) ACT(ctx, IMA, { mode: "stand", expr: "neutral", look: -0.2, seed: 3 }, [-1.5, 0, -5.0], 1.7, 0.24);
   return ctx;
 };

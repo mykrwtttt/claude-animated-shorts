@@ -49,20 +49,20 @@ export const SHOTS: Shot[] = [
   { id: 8, a: 720, b: 822, set: "ward", light: "dusk", fov: 46, cam: (t) => ({
     pos: push([-0.35, 1.66, -3.9], [-0.7, 1.2, -8.7], t, 0.012), look: [-0.7, 1.2, -8.7], roll: -0.01 }) },
   // 9 the shop at night: Jack sells his last memories (27.4 - 30.3)
-  { id: 9, a: 822, b: 909, set: "shop", light: "golden", fov: 48, cam: (t) => ({
-    pos: push([1.05, 1.72, 1.1], [-0.1, 1.6, -6.0], t, 0.022), look: [-0.1, 1.6, -6.0], roll: 0.015 }) },
+  { id: 9, a: 822, b: 909, set: "shop", light: "golden", fov: 50, cam: (t) => ({
+    pos: push([1.55, 1.62, 1.7], [0.15, 1.42, -6.2], t, 0.022), look: [0.15, 1.42, -6.2], roll: 0.015 }) },
   // 10 little Leo on the bed, a drawing of mum taped by the pillow (30.3 - 34.3)
-  { id: 10, a: 909, b: 1029, set: "ward_close", light: "dusk", fov: 44, cam: (t) => ({
-    pos: push([-0.45, 1.5, -4.6], [-1.2, 1.08, -8.6], t, 0.012), look: [-1.2, 1.08, -8.6], roll: 0.015 }) },
+  { id: 10, a: 909, b: 1029, set: "ward_close", light: "dusk", fov: 46, cam: (t) => ({
+    pos: push([-0.62, 1.22, -5.5], [-1.15, 0.86, -8.3], t, 0.012), look: [-1.15, 0.86, -8.3], roll: 0.015 }) },
   // 11 the one memory he cannot sell: the photograph of his mother (34.3 - 40.0)
   { id: 11, a: 1029, b: 1200, set: "shop_photo", light: "golden", fov: 44, cam: (t) => ({
     pos: push([1.0, 1.5, 0.1], [-0.62, 1.35, -3.9], t, 0.014), look: [-0.62, 1.35, -3.9], roll: -0.015 }) },
   // 12 empty hands: he walks out into the night (40.0 - 43.5)
-  { id: 12, a: 1200, b: 1305, set: "street_night", light: "dusk", fov: 50, cam: (t) => ({
-    pos: push([0.7, 1.9, 8.0], [0.15, 2.3, -5.4], t, 0.018), look: [0.15, 2.3, -5.4], roll: 0.012 }) },
+  { id: 12, a: 1200, b: 1305, set: "street_night", light: "dusk", fov: 54, cam: (t) => ({
+    pos: push([0.35, 1.72, 8.6], [0.1, 1.55, -5.6], t, 0.010), look: [0.1, 1.55, -5.6], roll: 0.012 }) },
   // 13 the ward at night: the bill, Jack with his back to the wall (43.5 - 45.9)
-  { id: 13, a: 1305, b: 1377, set: "ward_bill", light: "dusk", fov: 48, cam: (t) => ({
-    pos: push([0.4, 1.55, -3.6], [0.9, 1.12, -8.7], t, 0.012), look: [0.9, 1.12, -8.7], roll: -0.012 }) },
+  { id: 13, a: 1305, b: 1377, set: "ward_bill", light: "dusk", fov: 50, cam: (t) => ({
+    pos: push([0.5, 1.45, -3.2], [1.05, 0.98, -8.2], t, 0.012), look: [1.05, 0.98, -8.2], roll: -0.012 }) },
   // 14 Ima decides at the shop counter (45.9 - 47.8)
   { id: 14, a: 1377, b: 1434, set: "counter_dark", light: "golden", fov: 42, cam: (t) => ({
     pos: push([0.5, 1.7, -1.1], [-0.35, 1.55, -4.4], t, 0.014), look: [-0.35, 1.55, -4.4], roll: 0.0 }) },

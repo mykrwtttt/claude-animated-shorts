@@ -176,24 +176,23 @@ export const drawBackFx = (
   }
   g.restore();
 
-  // 2. slow god rays from the top, swinging a few degrees (screen, 5-7 ms)
-  const nray = 7;
+  // 2b. slow god rays from the top, BEHIND the world so they light the room instead of crossing faces
   g.save();
   g.globalCompositeOperation = "screen";
-  for (let i = 0; i < nray; i++) {
-    const a0 = -0.62 + i * (1.24 / (nray - 1)) + 0.06 * Math.sin(t * 0.5 + i * 0.9);
-    const wdt = (0.010 + 0.007 * Math.sin(t * 0.4 + i * 2.1)) * W2;
-    const lg = g.createLinearGradient(W2 * 0.5, -H2 * 0.1, W2 * 0.5 + Math.sin(a0) * H2, Math.cos(a0) * H2);
-    const al = (light === "golden" ? 0.075 : 0.045) * (0.7 + 0.5 * pulse);
-    lg.addColorStop(0, hexA("#fff3d2", al));
-    lg.addColorStop(1, hexA("#fff3d2", 0));
+  for (let i = 0; i < 5; i++) {
+    const a0 = -0.5 + i * 0.25 + 0.05 * Math.sin(t * 0.45 + i * 0.8);
+    const wdt = (0.012 + 0.006 * Math.sin(t * 0.4 + i * 2.1)) * W2;
+    const tipx = W2 * 0.5 + Math.tan(a0) * H2 * 0.18;
+    const lg = g.createLinearGradient(0, -H2 * 0.05, 0, H2 * 0.75);
+    const al = (light === "golden" ? 0.085 : 0.05) * (0.75 + 0.4 * pulse);
+    lg.addColorStop(0, hexA("#fff6e2", al));
+    lg.addColorStop(1, hexA("#fff6e2", 0));
     g.fillStyle = lg;
     g.beginPath();
-    const tipx = W2 * 0.5 + Math.tan(a0) * H2 * 0.2;
-    g.moveTo(tipx - wdt * 0.25, -10);
-    g.lineTo(tipx + wdt * 0.25, -10);
-    g.lineTo(tipx + Math.tan(a0) * H2 + wdt, H2 + 10);
-    g.lineTo(tipx + Math.tan(a0) * H2 - wdt, H2 + 10);
+    g.moveTo(tipx - wdt * 0.3, -10);
+    g.lineTo(tipx + wdt * 0.3, -10);
+    g.lineTo(tipx + Math.tan(a0) * H2 * 0.9 + wdt, H2 * 0.9);
+    g.lineTo(tipx + Math.tan(a0) * H2 * 0.9 - wdt, H2 * 0.9);
     g.closePath();
     g.fill();
   }
@@ -276,56 +275,30 @@ export const drawFrontFx = (
   }
   g.restore();
 
-  // C. sparkle bursts: confetti dots + four-point stars flying out, re-seeded every 2 beats
-  const seed = Math.floor(b.k / 2);
-  const since = b.since + (b.k % 2) * BEAT;
-  const burstLife = Math.min(1, since / (BEAT * 1.6));
-  if (burstLife < 1) {
-    const cxp = W2 * (0.10 + 0.80 * hash(seed * 7 + 1));
-    const cyp = H2 * (0.14 + 0.56 * hash(seed * 11 + 5));
-    const nn = o.sparks ?? 26;
-    g.save();
-    g.globalCompositeOperation = "lighter";
-    for (let i = 0; i < nn; i++) {
-      const ang = (i / nn) * 6.284 + hash(seed * 13 + i) * 1.2;
-      const spd = H2 * (0.12 + 0.26 * hash(seed * 17 + i * 3));
-      const d = spd * (1 - Math.exp(-burstLife * 3.4)) * 1.6;
-      const x = cxp + Math.cos(ang) * d;
-      const y = cyp + Math.sin(ang) * d + H2 * 0.06 * burstLife * burstLife;
-      const a = (1 - burstLife) ** 1.6 * 1.0;
-      const col = PAL[(seed + i) % PAL.length];
-      if (i % 3 === 0) sparkle(g, x, y, Math.max(3, H2 * 0.012 * (1 - burstLife * 0.5)), a, ang);
-      else { g.fillStyle = hexA(col, a * 0.95); const r = Math.max(1.8, H2 * 0.006 * (1 - burstLife * 0.35)); g.beginPath(); g.arc(x, y, r, 0, 6.284); g.fill(); }
-      // confetti shard (tiny rotated rectangle) on every 4th particle
-      if (i % 4 === 1) {
-        g.save(); g.translate(x, y); g.rotate(ang + burstLife * 5);
-        g.fillStyle = hexA(PAL[(seed + i + 2) % PAL.length], a * 0.9);
-        g.fillRect(-H2 * 0.004, -H2 * 0.0016, H2 * 0.008, H2 * 0.0032);
-        g.restore();
-      }
-    }
-    g.restore();
-  }
-
-  // D. the punch hit: radial sunburst + flash star on the word, decaying over ~10 f
+  // D. the punch hit: a soft warm burst that grows OUT of frame centre, fading before it reaches the subject
   if (punch > 0.06) {
+    const a = Math.min(1, punch);
+    const rr = H2 * (0.22 + 0.18 * (1 - a));
+    const bg = g.createRadialGradient(W2 / 2, H2 * 0.5, 0, W2 / 2, H2 * 0.5, rr);
+    bg.addColorStop(0, hexA("#fff4d6", 0.26 * a));
+    bg.addColorStop(0.55, hexA("#ffd9a0", 0.12 * a));
+    bg.addColorStop(1, hexA("#ffd9a0", 0));
     g.save();
     g.globalCompositeOperation = "screen";
-    const a = Math.min(1, punch) * 0.5;
-    const nr = 22;
-    const rot = f * 0.05;
-    for (let i = 0; i < nr; i++) {
-      const ang = rot + (i / nr) * 6.284;
-      const wdt = 0.012 + 0.01 * hash(i * 7);
-      g.fillStyle = hexA(i % 2 ? "#ffe9b0" : PAL[i % PAL.length], a * (0.5 + 0.5 * hash(i * 3)));
-      g.beginPath();
-      g.moveTo(W2 / 2, H2 * 0.5);
-      g.lineTo(W2 / 2 + Math.cos(ang - wdt) * H2 * 1.1, H2 * 0.5 + Math.sin(ang - wdt) * H2 * 1.1);
-      g.lineTo(W2 / 2 + Math.cos(ang + wdt) * H2 * 1.1, H2 * 0.5 + Math.sin(ang + wdt) * H2 * 1.1);
-      g.closePath(); g.fill();
+    g.fillStyle = bg;
+    g.fillRect(0, 0, W2, H2);
+    // a thin ring racing outward at the very start of the hit (reads as speed, not as a star)
+    const run = 1 - Math.min(1, punch);          // 0 at the hit -> 1 as it decays
+    if (run < 0.75) {
+      const rad = H2 * (0.10 + 0.55 * run);
+      const ring = g.createRadialGradient(W2 / 2, H2 * 0.5, rad * 0.86, W2 / 2, H2 * 0.5, rad);
+      ring.addColorStop(0, hexA("#fff4d6", 0));
+      ring.addColorStop(0.7, hexA("#fff4d6", 0.16 * a));
+      ring.addColorStop(1, hexA("#fff4d6", 0));
+      g.fillStyle = ring;
+      g.fillRect(0, 0, W2, H2);
     }
     g.restore();
-    sparkle(g, W2 * 0.5, H2 * 0.46, H2 * 0.22 * punch, 0.9 * punch, 0.3);
   }
 
   // D2. punch-word ambient sparkle rain: 14 glitter motes drifting up anywhere in frame
@@ -338,7 +311,7 @@ export const drawFrontFx = (
       const y = H2 * (0.95 - ((ph + t * (0.15 + 0.2 * hash(i))) % 1));
       const a = punch * (0.25 + 0.35 * hash(i * 5));
       g.fillStyle = hexA(i % 2 ? "#fff6d8" : PAL[i % PAL.length], a);
-      g.beginPath(); g.arc(x, y, Math.max(1.5, H2 * 0.0028), 0, 6.284); g.fill();
+      g.beginPath(); g.arc(x, y, Math.max(1.5, H2 * 0.0024), 0, 6.284); g.fill();
     }
     g.restore();
   }
@@ -347,7 +320,6 @@ export const drawFrontFx = (
   if (o.burst) {
     const [bx, by, ba] = o.burst;
     glowBall(g, bx, by, H2 * 0.05 * (0.7 + 0.5 * hit), "#ffd23f", 0.25 * ba * (0.4 + 0.6 * hit));
-    sparkle(g, bx, by - H2 * 0.04, H2 * 0.05 * (0.5 + hit), 0.7 * ba * (0.3 + 0.7 * hit), f * 0.08);
   }
 };
 

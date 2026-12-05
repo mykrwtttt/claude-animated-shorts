@@ -2,13 +2,13 @@
 import { createCanvas } from "@napi-rs/canvas";
 import { SHOTS, TOTAL, FPS, W, H, XFADE, layersAt, shotAt } from "./story";
 import { clamp01 } from "./util";
-import { CROWD, IMA, JACK, KEEPER } from "./cast";
+import { CROWD, IMA, JACK, LEO, KEEPER } from "./cast";
 import * as S from "./sets";
 import { drawScene } from "./world";
 import { sky, grade } from "./engine";
 import { lensBlur } from "./engine";
 import * as T from "./toon";
-import { camFx, applyCam, drawBackFx, drawFrontFx, bloom, BLOOM_BY_SET, flash, punchGrade, punchAt, sparkle, depthPass } from "./fx";
+import { camFx, applyCam, drawBackFx, drawFrontFx, bloom, BLOOM_BY_SET, flash, punchGrade, punchAt, depthPass } from "./fx";
 
 export type FrameOpts = { W: number; H: number; scale: number };
 /** 0 = flat, 1 = default cinematic band blur; the render CLI can override it per pass */
@@ -91,15 +91,24 @@ const poseShot = (id: number, t: number, ctx: S.Ctx) => {
     case 7: S.ACTSIDE(ctx, IMA, { mode: "march", phase: (t * 1.15) % 1, expr: "neutral", seed: 3 }, [0.35, 0, -8.2 - t * 1.1], 1.72, -1, 0.2); break;
     case 8: break;
     case 9: break;
-    case 10: S.wardClose(ctx); break;
+    case 10: {
+      S.wardClose(ctx);
+      // Leo sits up in the bed, small and tired but smiling; the blanket tucks him in at the chest
+      S.ACT(ctx, LEO, { mode: "stand", expr: u < 0.35 ? "neutral" : "smile_closed", look: 0.08, seed: 9 }, [-1.05, 0.40, -8.15], 1.02, 0);
+      break;
+    }
     case 11: {
       // Jack lifting the photo of his mum into the lamplight
       S.ACT(ctx, JACK, { mode: "stand", expr: "pained", look: 0.05, seed: 7 }, [-0.6, 0, -3.9], 1.72, 0.24);
       break;
     }
     case 12: {
-      // Jack walks out of the shop, empty-handed, into the night
-      S.ACTSIDE(ctx, JACK, { mode: "march", phase: (t * 1.0) % 1, expr: "pained", seed: 7 }, [3.9, 0, -3.0 + t * 1.05], 1.74, 1, 0.24);
+      // Jack walks out of the shop, empty-handed, into the night: from screen right to left, right past the lens
+      const xj = 3.15 - t * 1.02;
+      S.ACTSIDE(ctx, JACK, { mode: "march", phase: (t * 1.0) % 1, expr: "pained", seed: 7 }, [xj, 0, -1.4], 1.76, -1, 0.26);
+      // a passer-by crossing the far street behind him (life keeps going, nobody notices him)
+      const xp = -4.4 + t * 1.25;
+      S.ACTSIDE(ctx, CROWD[1], { mode: "march", phase: (t * 1.15 + 0.4) % 1, expr: "neutral", seed: 21 }, [xp, 0, -11.4], 1.66, 1, 0.18);
       break;
     }
     case 13: {
@@ -183,7 +192,6 @@ const faceHalo = (g: any, f: number, W2: number, H2: number) => {
       g.fillRect(an.x - r, an.y - r, r * 2, r * 2);
       g.restore();
     }
-    if (p > 0.05) sparkle(g, an.x + an.s * 0.26, an.y - an.s * 0.2, an.s * 0.22 * p, 0.85 * p, f * 0.07);
   }
 };
 

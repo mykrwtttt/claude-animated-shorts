@@ -11,11 +11,43 @@ N = ns(T.DUR)
 SFX_DB = -6.0
 
 
+# ---------------------------------------------------------------- beat-locked pulse accents
+def pulse_drum(r):
+    """soft kick: 55 Hz body with a 3 ms click, 180 ms decay (sits under the music, locks the grid)"""
+    t = tt(0.22)
+    body = np.sin(2 * np.pi * (52 + 40 * np.exp(-t / 0.02)) * t) * np.exp(-t / 0.07)
+    click = hp(r.standard_normal(len(t)), 2500) * np.exp(-t / 0.003) * 0.22
+    return fades(body * 0.85 + click, 0.001, 0.06)
+
+
+def pulse_tick(r):
+    """tiny shaker/hat tick for the off-beats (8ths)"""
+    t = tt(0.07)
+    y = hp(r.standard_normal(len(t)), 6500) * np.exp(-t / 0.018)
+    return fades(y * 0.55, 0.001, 0.03)
+
+
+def pulse_list(beat=60.0 / 94.0, phase=0.415, t0=0.0, t1=T.DUR):
+    """one kick on every beat and a tick on every off-beat, for the whole film"""
+    out = []
+    k = 0
+    while True:
+        t = phase + k * beat
+        if t > t1:
+            break
+        if t >= t0:
+            out.append(("kick", t))
+            if t + beat / 2 < t1:
+                out.append(("tick", t + beat / 2))
+        k += 1
+    return out
+
+
 class Cue:
     def __init__(self, t, name, desc, gen, naive, kind="event", p=0.0, lpf=None, send=0.12, cut=None):
         self.t, self.name, self.desc, self.gen, self.naive = t, name, desc, gen, naive
         self.kind, self.p, self.lpf, self.send, self.cut = kind, p, lpf, send, cut
-        self.applied = naive + (SFX_DB if kind == "event" else 0.0)
+        self.applied = naive + (SFX_DB if kind == "event" else PULSE_DB if kind == "pulse" else 0.0)
         self.measured = None
 
 
@@ -238,9 +270,20 @@ def cue_list():
     return C
 
 
+# the beat pulses are mixed at a fixed low level (they follow the user's music, not the SFX design)
+PULSE_DB = -30.0          # momentary, vs the voice's own level
+PULSE_SEND = 0.05
+
+
 def render(v_ref, on_event=None):
     """v_ref = integrated loudness of the voice stem. Returns (stereo stem, cue list with measured levels)."""
     C = cue_list()
+    rp = rng(4242)
+    for kind, t in pulse_list():
+        if kind == "kick":
+            C.append(Cue(t, "pulse_kick", "beat pulse (every downbeat)", lambda: pulse_drum(rp), 0.0, kind="pulse", send=PULSE_SEND))
+        else:
+            C.append(Cue(t, "pulse_tick", "off-beat tick", lambda: pulse_tick(rp), 0.0, kind="pulse", p=0.18, send=0.02))
     out = np.zeros((2, N))
     send = np.zeros(N)
     for c in C:

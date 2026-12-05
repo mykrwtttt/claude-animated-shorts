@@ -49,7 +49,7 @@ export type Look = {
 };
 export const LOOKS: Record<string, Look> = {
   day: {
-    skyTop: "#2c7fe4", skyMid: "#6fb2ee", skyHorizon: "#ece6d3", fog: "#e6e0cf",
+    skyTop: "#1f6fd8", skyMid: "#5aa4e8", skyHorizon: "#f2ecd6", fog: "#e6e0cf",
     sunDir: [-0.52, 0.74, 0.42], lit: [1.0, 0.985, 0.94], shade: [0.56, 0.60, 0.74],
     sunCol: "#fff6e0", sunGlow: "#fff0c8",
   },

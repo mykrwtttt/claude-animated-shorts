@@ -64,7 +64,7 @@ export const ACTSIDE = (a: Actor, outfit: any, opts: any, at: V3, h = 1.75, dir:
 const rowHouses = (px: any, side: 1 | -1, light: string, night: boolean) => {
   const xs = side * 8.4;
   house(px, { x: xs, z: -1.5, w: 7.2, d: 5, h: 7.4, wall: side > 0 ? PAL.ochre : PAL.wallCream, roof: PAL.roofRed, shutters: "#6a7d95", seed: side > 0 ? 6 : 2, lit: night });
-  house(px, { x: xs - side * 0.4, z: 6.6, w: 7.0, d: 5, h: 8.2, wall: side > 0 ? PAL.plasterMint ?? PAL.mint : PAL.brick, roof: side > 0 ? PAL.roofBlue : PAL.roofRed, shutters: "#7d9a6b", seed: side > 0 ? 4 : 3, lit: night });
+  house(px, { x: xs - side * 0.4, z: 6.6, w: 7.0, d: 5, h: 8.2, wall: side > 0 ? PAL.mint : PAL.brick, roof: side > 0 ? PAL.roofBlue : PAL.roofRed, shutters: "#7d9a6b", seed: side > 0 ? 4 : 3, lit: night });
   house(px, { x: xs - side * 0.8, z: 15.2, w: 7.4, d: 5, h: 7.8, wall: PAL.wallCream, roof: PAL.roofBrown, shutters: "#8a6a4a", seed: side > 0 ? 5 : 7, lit: night });
 };
 

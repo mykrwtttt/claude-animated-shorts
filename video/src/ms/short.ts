@@ -1,6 +1,7 @@
 // CLI entry: --stills "f1,f2,.." --out dir | --frames (raw RGBA frames to stdout)
 import { createCanvas } from "@napi-rs/canvas";
-import { renderFrame, releaseFrame } from "./film";
+import { renderFrame, releaseFrame, setFxDepth } from "./film";
+
 import { W, H, TOTAL, FPS } from "./story";
 import * as fs from "fs";
 import * as path from "path";
@@ -8,6 +9,7 @@ import * as path from "path";
 const args = process.argv.slice(2);
 const get = (k: string, d = "") => { const i = args.indexOf(k); return i >= 0 ? args[i + 1] ?? d : d; };
 const scale = parseFloat(get("--scale", "1"));
+if (args.includes("--flat")) setFxDepth(0);
 const W2 = Math.round(W * scale), H2 = Math.round(H * scale);
 
 if (args.includes("--stills")) {
